@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ColStats Meta | Indicadores socioeconómicos</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="main-layout">
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1 class="brand"><span class="brand-mark">CS</span> ColStats <small>Meta</small></h1>
+      <div class="search-row">
+        <input id="sidebarSearch" type="search" placeholder="Buscar municipio..." autocomplete="off">
+        <button id="toggleFilterBtn" class="icon-btn" type="button" aria-label="Filtros" title="Filtros">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        </button>
+      </div>
+
+      <div id="filterPanel" class="filter-panel hidden">
+        <label>Indicador
+          <select id="filterIndicador"></select>
+        </label>
+        <label>Año
+          <select id="filterAnio"></select>
+        </label>
+        <button id="resetFiltersBtn" class="btn-ghost" type="button">Restablecer</button>
+      </div>
+      <p class="list-meta" id="listMeta"></p>
+    </div>
+    <ul id="municipioList" class="municipio-list"></ul>
+  </aside>
+
+  <main class="content-area">
+    <div id="demoBanner" class="demo-banner hidden">
+      <strong>Datos de demostración.</strong> Las cifras son sintéticas para probar la interfaz; no son estadísticas oficiales.
+    </div>
+
+    <section id="emptyState" class="empty-state">
+      <div class="empty-icon">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+      </div>
+      <h2>Centro de Indicadores del Meta</h2>
+      <p>Selecciona un municipio en la barra lateral para ver su perfil socioeconómico.</p>
+    </section>
+
+    <div id="dashboard" class="dashboard hidden">
+
+      <article class="card card-wide profile-card">
+        <div class="profile-left">
+          <div class="profile-head">
+            <div class="avatar" id="pAvatar">—</div>
+            <div>
+              <h2 id="pNombre">—</h2>
+              <p class="muted" id="pMeta">—</p>
+            </div>
+          </div>
+          <div class="badges">
+            <span class="badge badge-primary"><b id="pBadgePos">—</b><i>posición en el indicador</i></span>
+            <span class="badge"><b id="pBadgeAnio">—</b><i>año</i></span>
+          </div>
+          <div class="stat-grid" id="statGrid"></div>
+        </div>
+        <div class="profile-right">
+          <h3 class="card-title">Posición relativa en el Meta</h3>
+          <div class="chart-box chart-radar"><canvas id="radarChart"></canvas></div>
+          <p class="hint">Percentil entre los 29 municipios: más cerca del borde = valor más alto.</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3 class="card-title" id="kpiTitulo">Indicador</h3>
+        <div class="kpi-row">
+          <div>
+            <span class="kpi-label">Municipio</span>
+            <span class="kpi-value" id="kValor">—</span>
+          </div>
+          <div>
+            <span class="kpi-label">Promedio del Meta</span>
+            <span class="kpi-value kpi-muted" id="kPromedio">—</span>
+          </div>
+        </div>
+        <div id="veredicto" class="verdict neutral">—</div>
+        <p class="hint" id="kDesc"></p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Evolución en el tiempo</h3>
+          <span class="muted small" id="serieRango"></span>
+        </div>
+        <div class="chart-box chart-line"><canvas id="lineChart"></canvas></div>
+      </article>
+
+      <article class="card card-wide">
+        <h3 class="card-title">Municipios similares</h3>
+        <p class="hint">Cercanía en conjunto de indicadores (población en escala logarítmica).</p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr><th>Municipio</th><th class="num">Población</th><th class="num col-ind" id="thIndicador">Indicador</th><th class="num">Similitud</th></tr>
+            </thead>
+            <tbody id="tablaSimilares"></tbody>
+          </table>
+        </div>
+      </article>
+
+    </div>
+
+    <footer class="footer">
+      <span id="footerFuente">Fuente: datos abiertos (datos.gov.co, DANE)</span>
+    </footer>
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

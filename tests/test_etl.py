@@ -1,0 +1,165 @@
+import json
+
+import pytest
+
+import pandas as pd
+from sqlalchemy import func, select
+
+from colstats.etl import load, pipeline, transform
+from colstats.etl.sources import SOCRATA_SOURCES
+from colstats.models import fact_indicador
+
+FUENTE = {**SOCRATA_SOURCES[1], "dataset_id": "test-0001"}
+
+
+def test_limpiar_df_rechaza_lo_invalido():
+    df = pd.DataFrame({
+        "codigo_municipio": ["50001", "50001", "5006", "05001", "50006", "50006"],
+        "a_o": ["2022", "2022", "2022", "2022", "xx", "2023"],
+        "cobertura_neta": ["90,5", "91", "88", "70", "80", "abc"],
+    })
+    limpio, rechazadas = transform.limpiar_df(df, FUENTE["columnas"])
+    # 50001 duplicado (queda 1), "5006" -> 05006 no es del Meta, 05001 es Antioquia,
+    # año "xx" y valor "abc" son inválidos.
+    assert list(limpio["divipola"]) == ["50001"]
+    assert rechazadas == 5
+
+
+def test_pipeline_completo_es_idempotente(engine, monkeypatch):
+    filas = [
+        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "95.2"},
+        {"codigo_municipio": "50006", "a_o": "2023", "cobertura_neta": "88"},
+        {"codigo_municipio": "99999", "a_o": "2023", "cobertura_neta": "50"},
+    ]
+    monkeypatch.setattr("colstats.etl.extract.descargar_socrata", lambda *a, **k: filas)
+    monkeypatch.setattr(pipeline, "obtener_fuente", lambda _id: FUENTE)
+
+    def contar():
+        with engine.connect() as c:
+            return c.execute(
+                select(func.count()).select_from(fact_indicador).where(
+                    fact_indicador.c.fuente_id == FUENTE["fuente_id"])
+            ).scalar_one()
+
+    pipeline.correr(FUENTE["fuente_id"], engine)
+    primera = contar()
+    pipeline.correr(FUENTE["fuente_id"], engine)  # recargar no debe duplicar
+    assert primera == 2 and contar() == 2
+    assert load.contar_hechos(engine, "cobertura_neta") >= 2
+
+
+# --- Validar antes de cargar, demo vs. real, historial, filtro Socrata -----------
+
+def _preparar(engine, monkeypatch, filas):
+    monkeypatch.setattr("colstats.etl.extract.descargar_socrata", lambda *a, **k: filas)
+    monkeypatch.setattr(pipeline, "obtener_fuente", lambda _id: FUENTE)
+
+
+def _hechos(engine, **filtros):
+    with engine.connect() as c:
+        stmt = select(func.count()).select_from(fact_indicador)
+        for col, val in filtros.items():
+            stmt = stmt.where(fact_indicador.c[col] == val)
+        return c.execute(stmt).scalar_one()
+
+
+def _ultimo_run(engine):
+    from colstats.models import etl_run_log
+    with engine.connect() as c:
+        return c.execute(select(etl_run_log).order_by(etl_run_log.c.run_id.desc())).mappings().first()
+
+
+def test_datos_invalidos_no_llegan_a_la_tabla_de_hechos(engine, monkeypatch):
+    _preparar(engine, monkeypatch, [
+        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "150"},  # > 100
+    ])
+    demo_antes = _hechos(engine, indicador_id="cobertura_neta")
+    with pytest.raises(ValueError, match="fuera de rango"):
+        pipeline.correr(FUENTE["fuente_id"], engine)
+    run = _ultimo_run(engine)
+    assert run["estado"] == "error" and run["mensaje"].startswith("validate:")
+    # no se cargó nada de la fuente real ni se tocaron los datos demo
+    assert _hechos(engine, fuente_id=FUENTE["fuente_id"]) == 0
+    assert _hechos(engine, indicador_id="cobertura_neta") == demo_antes
+
+
+def test_fuente_real_reemplaza_demo_del_indicador(engine, monkeypatch):
+    _preparar(engine, monkeypatch, [
+        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "95"},
+    ])
+    pipeline.correr(FUENTE["fuente_id"], engine)
+    # cobertura_neta ya es 100 % real: sin filas demo en ese indicador
+    assert _hechos(engine, indicador_id="cobertura_neta", fuente_id="demo") == 0
+    assert _hechos(engine, indicador_id="cobertura_neta") == 1
+    # los demás indicadores siguen siendo demo
+    assert _hechos(engine, indicador_id="poblacion", fuente_id="demo") > 0
+
+
+def test_seed_demo_no_pisa_datos_reales(engine, monkeypatch):
+    from colstats.etl.demo import cargar_demo
+    _preparar(engine, monkeypatch, [
+        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "95"},
+    ])
+    pipeline.correr(FUENTE["fuente_id"], engine)
+    cargar_demo(engine)  # volver a sembrar
+    assert _hechos(engine, indicador_id="cobertura_neta", fuente_id="demo") == 0
+    with engine.connect() as c:
+        valor = c.execute(select(fact_indicador.c.valor).where(
+            fact_indicador.c.indicador_id == "cobertura_neta")).scalar_one()
+    assert valor == 95
+
+
+def test_limpiar_demo_elimina_todo_lo_sintetico(engine):
+    from colstats.models import dim_fuente
+    load.limpiar_demo(engine)
+    assert _hechos(engine) == 0
+    with engine.connect() as c:
+        assert c.execute(select(func.count()).select_from(dim_fuente)).scalar_one() == 0
+
+
+def test_historial_se_poda_a_las_ultimas_corridas(engine, monkeypatch):
+    from colstats.models import raw_carga, stg_indicador
+    _preparar(engine, monkeypatch, [
+        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "95"},
+    ])
+    for _ in range(5):
+        pipeline.correr(FUENTE["fuente_id"], engine)
+    with engine.connect() as c:
+        raws = c.execute(select(func.count()).select_from(raw_carga)).scalar_one()
+        stgs = c.execute(select(func.count(func.distinct(stg_indicador.c.run_id)))).scalar_one()
+    assert raws == stgs == 3  # RETENER_CORRIDAS por defecto
+
+
+def test_filtro_where_segun_tipo_de_columna():
+    from colstats.etl.extract import filtro_where
+    texto = {"columnas": {"divipola": "cod"}}
+    assert filtro_where(texto) == "starts_with(cod, '50')"
+    assert filtro_where({**texto, "divipola_tipo": "numero"}) == "cod >= 50000 AND cod < 51000"
+    assert filtro_where({**texto, "where": "depto = '50'"}) == "depto = '50'"
+
+
+class _Resp:
+    def __init__(self, status=200, datos=None, texto=""):
+        self.status_code, self._datos, self.text = status, datos or [], texto
+
+    def json(self):
+        return self._datos
+
+
+class _Sesion:
+    def __init__(self, respuestas):
+        self.respuestas, self.llamadas = list(respuestas), []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        self.llamadas.append(params)
+        return self.respuestas.pop(0)
+
+
+def test_descarga_socrata_pagina_y_explica_errores():
+    from colstats.etl.extract import descargar_socrata
+    sesion = _Sesion([_Resp(datos=[{"a": 1}, {"a": 2}]), _Resp(datos=[{"a": 3}])])
+    filas = descargar_socrata(FUENTE, session=sesion, page_size=2)
+    assert len(filas) == 3 and [p["$offset"] for p in sesion.llamadas] == [0, 2]
+
+    with pytest.raises(RuntimeError, match="divipola_tipo"):
+        descargar_socrata(FUENTE, session=_Sesion([_Resp(status=400, texto="type mismatch")]))

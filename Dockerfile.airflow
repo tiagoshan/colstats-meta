@@ -1,0 +1,4 @@
+FROM apache/airflow:2.10.5
+# Airflow ya trae SQLAlchemy y psycopg2; solo se agrega lo que falta para el ETL.
+# Rangos (no versiones exactas) para no chocar con las restricciones de Airflow.
+RUN pip install --no-cache-dir "pandas>=2.0,<4" "requests>=2.31"
