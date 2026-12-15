@@ -5,9 +5,9 @@ Pipeline de datos abiertos (datos.gov.co / DANE) → PostgreSQL → API Flask �
 
 ![Perfil de Villavicencio en modo claro](docs/captura-claro.jpg)
 
-> **Estado:** versión temprana. El flujo funciona de punta a punta y ya hay **un indicador con datos reales**
-> (cobertura neta en educación, del Ministerio de Educación). Población, desempleo y pobreza multidimensional siguen
-> siendo **sintéticos** (`seed-demo`), y la interfaz lo avisa con un banner que nombra cuáles son.
+> **Estado:** versión temprana. El flujo funciona de punta a punta y ya hay **dos indicadores con datos reales**
+> (cobertura neta en educación del MEN y población del DANE). Desempleo y pobreza multidimensional siguen siendo
+> **sintéticos** (`seed-demo`), y la interfaz lo avisa con un banner que nombra cuáles son.
 
 ```
 datos.gov.co  →  Airflow (semanal)  →  PostgreSQL (raw / staging / core)  →  Flask API  →  Dashboard
@@ -41,11 +41,14 @@ separación entre grupos es débil (silueta ≈ 0,25) y la tarjeta lo indica; co
 | Indicador | Estado | Fuente |
 | --- | --- | --- |
 | Cobertura neta en educación | **Real** (2011–2024) | MEN, dataset [`nudc-7mev`](https://www.datos.gov.co/d/nudc-7mev) en datos.gov.co |
-| Población total | Sintético | Pendiente: las proyecciones del DANE no están en datos.gov.co a nivel municipal |
-| Tasa de desempleo | Sintético | Pendiente: sin fuente municipal identificada |
-| Pobreza multidimensional | Sintético | Pendiente: sin fuente municipal identificada |
+| Población total | **Real** (2011–2024) | DANE, [proyecciones municipales](https://www.dane.gov.co/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion), leídas de un CSV local (`colstats/data/`) |
+| Tasa de desempleo | Sintético | El DANE no publica desempleo por municipio (la GEIH solo llega a nivel nacional, 13 ciudades y dominios) |
+| Pobreza multidimensional | Sintético | Pendiente: el DANE solo tiene una aproximación municipal de fuente censal para 2018 |
 
-Para traer los datos reales: `python -m colstats.etl.pipeline run men_cobertura`.
+Para traer los datos reales: `python -m colstats.etl.pipeline run men_cobertura` y `python -m colstats.etl.pipeline run dane_poblacion`.
+
+La población 2011–2017 y la de 2018–2024 vienen de dos actualizaciones distintas del DANE, así que puede haber un
+pequeño salto entre 2017 y 2018 (detalle en `colstats/data/LEEME.md`).
 
 Notas sobre la cobertura neta: el MEN la publica con valores **superiores a 100 %** en varios municipios (hasta ~168 %),
 porque compara matrícula con proyecciones de población que no siempre coinciden. Se conservan tal cual y el rango de

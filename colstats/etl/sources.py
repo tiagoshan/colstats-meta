@@ -8,6 +8,9 @@ Para activar una fuente real:
 
 Mientras `dataset_id` sea None la fuente se ignora (y Airflow no crea su DAG).
 
+Fuentes que no están en Socrata (p. ej. el DANE) usan `"archivo"`: un CSV en `colstats/data/`
+con las columnas indicadas en `columnas`. Ver `colstats/data/LEEME.md`.
+
 Opciones opcionales de una fuente:
   - "divipola_tipo": "texto" (por defecto) o "numero". Socrata no permite `starts_with` sobre
     columnas numéricas; con "numero" el filtro del Meta usa un rango (50000 <= codigo < 51000).
@@ -29,12 +32,13 @@ SOCRATA_SOURCES = [
         "fuente_id": "dane_poblacion",
         "nombre": "Proyecciones de población municipal",
         "entidad": "DANE",
-        "url": "https://www.datos.gov.co",
+        "url": "https://www.dane.gov.co/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion",
         "es_demo": False,
-        "dataset_id": None,  # <- completa con el id del dataset
+        # El DANE no publica esto en Socrata: se lee un CSV local (ver colstats/data/LEEME.md).
+        "archivo": "dane_poblacion_meta.csv",
         "indicador_id": "poblacion",
-        # nombres de columna en el dataset original -> nombres internos
-        "columnas": {"divipola": "cod_municipio", "anio": "ano", "valor": "poblacion"},
+        # nombres de columna en el archivo -> nombres internos
+        "columnas": {"divipola": "divipola", "anio": "anio", "valor": "poblacion"},
     },
     {
         "fuente_id": "men_cobertura",
@@ -53,7 +57,7 @@ SOCRATA_SOURCES = [
 
 
 def fuentes_activas() -> list[dict]:
-    return [s for s in SOCRATA_SOURCES if s.get("dataset_id")]
+    return [s for s in SOCRATA_SOURCES if s.get("dataset_id") or s.get("archivo")]
 
 
 def obtener_fuente(fuente_id: str) -> dict:

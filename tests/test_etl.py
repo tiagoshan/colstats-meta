@@ -175,3 +175,14 @@ def test_fuente_real_del_men_no_confunde_codigos_de_antioquia_con_los_del_meta()
     donde = filtro_where(real)
     # Antioquia llega sin cero a la izquierda ("5001"): el filtro exige 5 dígitos
     assert "length(c_digo_municipio) = 5" in donde and "starts_with" in donde
+
+
+def test_poblacion_dane_se_lee_del_csv_local_y_cubre_los_29_municipios():
+    from colstats.etl.extract import leer_archivo
+    from colstats.etl.sources import fuentes_activas, obtener_fuente
+    fuente = obtener_fuente("dane_poblacion")
+    assert fuente in fuentes_activas()
+    filas = leer_archivo(fuente)
+    assert len({f["divipola"] for f in filas}) == 29
+    assert {int(f["anio"]) for f in filas} == set(range(2011, 2025))
+    assert all(f["divipola"].startswith("50") and int(f["poblacion"]) > 0 for f in filas)

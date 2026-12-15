@@ -1,5 +1,7 @@
 """Extracción: descarga la API de datos.gov.co (Socrata) y guarda el JSON crudo en raw_carga."""
+import csv
 import json
+from pathlib import Path
 
 import requests
 from sqlalchemy import insert
@@ -9,6 +11,17 @@ from ..db import ahora
 from ..models import raw_carga
 
 PAGE_SIZE = 50_000
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+
+def leer_archivo(source: dict) -> list[dict]:
+    """Lee un CSV local (fuentes que no están en Socrata) y deja solo el Meta."""
+    ruta = DATA_DIR / source["archivo"]
+    if not ruta.is_file():
+        raise FileNotFoundError(f"No existe el archivo de la fuente '{source['fuente_id']}': {ruta}")
+    col = source["columnas"]["divipola"]
+    with ruta.open(encoding="utf-8", newline="") as f:
+        return [r for r in csv.DictReader(f) if str(r[col]).startswith(config.DEPARTAMENTO_COD)]
 
 
 def filtro_where(source: dict) -> str:
@@ -62,7 +75,7 @@ def descargar_socrata(source: dict, session=None, page_size: int = PAGE_SIZE) ->
 
 def extraer(engine, source: dict, run_id: int, session=None) -> int:
     """Descarga y guarda el JSON crudo. Devuelve el número de filas leídas."""
-    filas = descargar_socrata(source, session=session)
+    filas = leer_archivo(source) if source.get("archivo") else descargar_socrata(source, session=session)
     with engine.begin() as conn:
         conn.execute(insert(raw_carga).values(
             run_id=run_id,
