@@ -9,7 +9,11 @@ from colstats.etl import load, pipeline, transform
 from colstats.etl.sources import SOCRATA_SOURCES
 from colstats.models import fact_indicador
 
-FUENTE = {**SOCRATA_SOURCES[1], "dataset_id": "test-0001"}
+# Fuente de prueba: no depende de los nombres de columna del dataset real.
+FUENTE = {
+    **SOCRATA_SOURCES[1], "dataset_id": "test-0001", "where": None,
+    "columnas": {"divipola": "codigo_municipio", "anio": "a_o", "valor": "cobertura_neta"},
+}
 
 
 def test_limpiar_df_rechaza_lo_invalido():
@@ -71,7 +75,7 @@ def _ultimo_run(engine):
 
 def test_datos_invalidos_no_llegan_a_la_tabla_de_hechos(engine, monkeypatch):
     _preparar(engine, monkeypatch, [
-        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "150"},  # > 100
+        {"codigo_municipio": "50001", "a_o": "2023", "cobertura_neta": "250"},  # fuera del rango permitido
     ])
     demo_antes = _hechos(engine, indicador_id="cobertura_neta")
     with pytest.raises(ValueError, match="fuera de rango"):
@@ -163,3 +167,11 @@ def test_descarga_socrata_pagina_y_explica_errores():
 
     with pytest.raises(RuntimeError, match="divipola_tipo"):
         descargar_socrata(FUENTE, session=_Sesion([_Resp(status=400, texto="type mismatch")]))
+
+
+def test_fuente_real_del_men_no_confunde_codigos_de_antioquia_con_los_del_meta():
+    from colstats.etl.extract import filtro_where
+    real = next(x for x in SOCRATA_SOURCES if x["fuente_id"] == "men_cobertura")
+    donde = filtro_where(real)
+    # Antioquia llega sin cero a la izquierda ("5001"): el filtro exige 5 dígitos
+    assert "length(c_digo_municipio) = 5" in donde and "starts_with" in donde

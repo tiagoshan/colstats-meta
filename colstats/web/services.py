@@ -332,13 +332,15 @@ def estado(conn) -> dict:
         select(etl_run_log).where(etl_run_log.c.run_id.in_(ultimos_ids)).order_by(etl_run_log.c.fuente_id)
     ))]
     # "demo" = hay cifras sintéticas realmente en uso, no solo una fuente registrada.
-    hay_demo = conn.execute(
-        select(FA.c.id).join(dim_fuente, dim_fuente.c.fuente_id == FA.c.fuente_id)
-        .where(dim_fuente.c.es_demo.is_(True)).limit(1)
-    ).first() is not None
+    # Indicadores cuyas cifras son sintéticas (puede haber unos reales y otros no).
+    indicadores_demo = sorted(r[0] for r in conn.execute(
+        select(FA.c.indicador_id).join(dim_fuente, dim_fuente.c.fuente_id == FA.c.fuente_id)
+        .where(dim_fuente.c.es_demo.is_(True)).distinct()
+    ))
     return {
         "departamento": config.DEPARTAMENTO_NOMBRE,
-        "demo": hay_demo,
+        "demo": bool(indicadores_demo),
+        "indicadores_demo": indicadores_demo,
         "fuentes": fuentes,
         "ultima_corrida": _iso(dict(ultima)) if ultima else None,
         "ultimas_corridas": por_fuente,

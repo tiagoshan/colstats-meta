@@ -38,13 +38,16 @@ SOCRATA_SOURCES = [
     },
     {
         "fuente_id": "men_cobertura",
-        "nombre": "Estadísticas de educación (cobertura neta)",
-        "entidad": "Ministerio de Educación",
-        "url": "https://www.datos.gov.co",
+        "nombre": "Estadísticas de educación por municipio (cobertura neta)",
+        "entidad": "Ministerio de Educación Nacional",
+        "url": "https://www.datos.gov.co/d/nudc-7mev",
         "es_demo": False,
-        "dataset_id": None,  # <- completa con el id del dataset
+        "dataset_id": "nudc-7mev",  # MEN_ESTADISTICAS_EN_EDUCACION_EN_PREESCOLAR, BÁSICA Y MEDIA_POR_MUNICIPIO
         "indicador_id": "cobertura_neta",
-        "columnas": {"divipola": "codigo_municipio", "anio": "a_o", "valor": "cobertura_neta"},
+        "columnas": {"divipola": "c_digo_municipio", "anio": "a_o", "valor": "cobertura_neta"},
+        # El dataset trae los códigos de otros departamentos sin cero a la izquierda (Antioquia = "5001"),
+        # y starts_with('50') los confundiría con el Meta. Los del Meta son siempre de 5 dígitos.
+        "where": "starts_with(c_digo_municipio, '50') AND length(c_digo_municipio) = 5",
     },
 ]
 

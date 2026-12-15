@@ -5,8 +5,9 @@ Pipeline de datos abiertos (datos.gov.co / DANE) → PostgreSQL → API Flask �
 
 ![Perfil de Villavicencio en modo claro](docs/captura-claro.jpg)
 
-> **Estado:** versión temprana. Todo el flujo funciona de punta a punta, pero hoy solo hay datos **sintéticos**
-> (`seed-demo`) y la interfaz lo avisa con un banner. Falta conectar las fuentes reales (ver más abajo).
+> **Estado:** versión temprana. El flujo funciona de punta a punta y ya hay **un indicador con datos reales**
+> (cobertura neta en educación, del Ministerio de Educación). Población, desempleo y pobreza multidimensional siguen
+> siendo **sintéticos** (`seed-demo`), y la interfaz lo avisa con un banner que nombra cuáles son.
 
 ```
 datos.gov.co  →  Airflow (semanal)  →  PostgreSQL (raw / staging / core)  →  Flask API  →  Dashboard
@@ -34,6 +35,22 @@ con el coeficiente de silueta. Cada grupo se describe por los indicadores que lo
 
 Es una herramienta **descriptiva**: muestra parecidos entre municipios, no predice ni explica causas. Con los datos demo la
 separación entre grupos es débil (silueta ≈ 0,25) y la tarjeta lo indica; con datos reales y más indicadores será más informativa.
+
+## Fuentes de datos
+
+| Indicador | Estado | Fuente |
+| --- | --- | --- |
+| Cobertura neta en educación | **Real** (2011–2024) | MEN, dataset [`nudc-7mev`](https://www.datos.gov.co/d/nudc-7mev) en datos.gov.co |
+| Población total | Sintético | Pendiente: las proyecciones del DANE no están en datos.gov.co a nivel municipal |
+| Tasa de desempleo | Sintético | Pendiente: sin fuente municipal identificada |
+| Pobreza multidimensional | Sintético | Pendiente: sin fuente municipal identificada |
+
+Para traer los datos reales: `python -m colstats.etl.pipeline run men_cobertura`.
+
+Notas sobre la cobertura neta: el MEN la publica con valores **superiores a 100 %** en varios municipios (hasta ~168 %),
+porque compara matrícula con proyecciones de población que no siempre coinciden. Se conservan tal cual y el rango de
+validación llega a 200. Además, el dataset trae los códigos de otros departamentos sin cero a la izquierda (Antioquia
+`5001`), por eso el filtro del Meta exige códigos de 5 dígitos. Los valores vacíos de la fuente se descartan.
 
 ## Arranque rápido (con Docker)
 

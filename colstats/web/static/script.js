@@ -284,6 +284,11 @@
     $('filterAnio').value = estado.anio;
 
     $('demoBanner').classList.toggle('hidden', !info.demo);
+    // Con datos mezclados, el aviso dice exactamente cuáles indicadores siguen siendo sintéticos.
+    if (info.demo && info.indicadores_demo.length < indicadores.length) {
+      const nombres = indicadores.filter((i) => info.indicadores_demo.includes(i.indicador_id)).map((i) => i.nombre);
+      $('demoTexto').textContent = `Sintéticos: ${nombres.join(', ')}. Los demás indicadores son datos oficiales.`;
+    }
     $('footerFuente').textContent = 'Fuente: ' + (info.fuentes.map((f) => f.nombre).join(' · ') || 'datos abiertos (datos.gov.co, DANE)');
 
     $('sidebarSearch').addEventListener('input', pintarLista);

@@ -110,9 +110,11 @@ def test_health_avisa_cuando_una_fuente_falla(client, engine):
 
 def test_estado_demo_se_apaga_sin_cifras_sinteticas(client, engine):
     from colstats.etl import load
-    assert client.get("/api/v1/estado").json["demo"] is True
+    e = client.get("/api/v1/estado").json
+    assert e["demo"] is True and "poblacion" in e["indicadores_demo"]
     load.limpiar_demo(engine)
-    assert client.get("/api/v1/estado").json["demo"] is False
+    e = client.get("/api/v1/estado").json
+    assert e["demo"] is False and e["indicadores_demo"] == []
 
 
 def test_grupos_cubre_a_todos_los_municipios_una_sola_vez(client):
