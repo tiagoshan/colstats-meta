@@ -1,12 +1,39 @@
 # ColStats Meta
 
 Explorador de indicadores socioeconómicos de los 29 municipios del Meta (Colombia).
-Pipeline de datos abiertos (datos.gov.co / DANE) → PostgreSQL → API Flask → dashboard web en tema claro.
+Pipeline de datos abiertos (datos.gov.co / DANE) → PostgreSQL → API Flask → dashboard web con tema claro y oscuro.
+
+![Perfil de Villavicencio en modo claro](docs/captura-claro.jpg)
+
+> **Estado:** versión temprana. Todo el flujo funciona de punta a punta, pero hoy solo hay datos **sintéticos**
+> (`seed-demo`) y la interfaz lo avisa con un banner. Falta conectar las fuentes reales (ver más abajo).
 
 ```
 datos.gov.co  →  Airflow (semanal)  →  PostgreSQL (raw / staging / core)  →  Flask API  →  Dashboard
               extract → transform → validate → load
 ```
+
+## Qué se puede hacer
+
+- **Perfil por municipio** (Lámina 01): posición en el Meta, valores de cada indicador y percentil de cada uno frente a los 29 municipios.
+- **Comparación con el promedio** (Lámina 02) y **evolución en el tiempo** (Lámina 03) del indicador elegido.
+- **Municipios similares** (Lámina 04): los 5 más cercanos según el conjunto de indicadores.
+- **Grupo de perfil** (Lámina 05): agrupación de municipios con perfiles parecidos (clustering k-means).
+- **Modo claro u oscuro**, con selector. Recuerda tu elección y, la primera vez, usa la preferencia de tu sistema.
+- **Animaciones** de entrada y de scroll hechas con CSS y JavaScript, sin librerías. Se desactivan si el sistema pide reducir movimiento.
+
+![Perfil en modo oscuro](docs/captura-oscuro.jpg)
+
+### Agrupación de municipios
+
+K-means sobre los indicadores estandarizados (puntajes z, con la población en escala logarítmica), implementado con numpy y sin
+dependencias extra. Es determinista: la misma base siempre da la misma agrupación. Sin `?k=`, el número de grupos (2 a 6) se elige
+con el coeficiente de silueta. Cada grupo se describe por los indicadores que lo distinguen del promedio del Meta.
+
+![Grupo de perfil](docs/captura-grupos.jpg)
+
+Es una herramienta **descriptiva**: muestra parecidos entre municipios, no predice ni explica causas. Con los datos demo la
+separación entre grupos es débil (silueta ≈ 0,25) y la tarjeta lo indica; con datos reales y más indicadores será más informativa.
 
 ## Arranque rápido (con Docker)
 
@@ -53,6 +80,7 @@ Para PostgreSQL local define `DATABASE_URL` y `DB_SCHEMA=core` (ver `.env.exampl
 | `GET /api/v1/indicadores/{id}/serie?divipola=` | Serie histórica + promedio del Meta |
 | `GET /api/v1/comparar?indicador=&divipola=50001,50006` | Varios municipios lado a lado (máx. 10) |
 | `GET /api/v1/municipios/{divipola}?anio=` | Perfil: percentiles, posición y municipios similares. Sin `anio`, cada indicador usa su año más reciente |
+| `GET /api/v1/grupos?k=&anio=` | Municipios agrupados por perfil: grupos, rasgos distintivos y silueta. `k` entre 2 y 6 (opcional) |
 | `GET /api/v1/estado` | Fuentes, última corrida global y por fuente, fuentes con error |
 | `GET /health` | `ok`, `degradado` (200: la última corrida de alguna fuente falló) o 503 si la base no responde |
 
@@ -65,8 +93,15 @@ colstats/
   web/                          app Flask: routes, services, templates, static
 airflow/dags/                   un DAG por fuente (extract → transform → load → validate)
 tests/                          pytest para ETL y API
+docs/                           capturas usadas en este README
 ```
 
 El upsert (`ON CONFLICT DO UPDATE`) hace que recargar una fuente no duplique filas.
 Los datos se validan **antes** de cargarse; si fallan, `fact_indicador` no se toca y el run queda en `error`.
 Tras cada corrida exitosa se podan `raw_carga` y `stg_indicador`, conservando las últimas `RETENER_CORRIDAS` (3) por fuente.
+
+## Pendiente
+
+- Conectar las fuentes reales: completar `dataset_id` en `colstats/etl/sources.py`.
+- Probar el pipeline contra datos.gov.co / DANE y desplegarlo.
+- Revisar la interfaz en pantallas pequeñas (hoy solo se ha probado en escritorio).
