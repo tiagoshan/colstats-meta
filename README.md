@@ -63,18 +63,20 @@ validación llega a 200. Además, el dataset trae los códigos de otros departam
 ```bash
 cp .env.example .env
 docker compose up -d --build
-docker compose exec api python -m colstats.etl.pipeline seed-demo   # datos sintéticos de prueba
+for f in men_cobertura dane_poblacion dane_pobreza minsalud_contributivo; do
+  docker compose exec api python -m colstats.etl.pipeline run $f   # datos reales
+done
 ```
 
 - Dashboard y API: http://localhost:8000
 - Airflow: http://localhost:8080  (usuario `admin`; la contraseña sale en `docker compose logs airflow`)
 
-> Los datos de `seed-demo` son **sintéticos** y la interfaz lo avisa con un banner.
-> Para usar datos reales, completa `dataset_id` en `colstats/etl/sources.py` (instrucciones dentro del archivo)
-> y corre `python -m colstats.etl.pipeline run <fuente_id>`, o deja que Airflow lo haga cada semana.
-> Una fuente real **reemplaza** los datos demo de su indicador (no se mezclan), `seed-demo` nunca pisa cifras
-> reales y `python -m colstats.etl.pipeline clear-demo` borra todo lo sintético.
-> Si el código DIVIPOLA del dataset es numérico, agrega `"divipola_tipo": "numero"` a la fuente.
+> Las cuatro fuentes cargan datos **reales**. Para probar sin conexión, `python -m colstats.etl.pipeline seed-demo`
+> genera datos **sintéticos** (la interfaz lo avisa con un banner). Una fuente real **reemplaza** los datos demo de su
+> indicador (no se mezclan), `seed-demo` nunca pisa cifras reales y `python -m colstats.etl.pipeline clear-demo`
+> borra todo lo sintético. Airflow puede correr las fuentes cada semana.
+> Para añadir una fuente nueva, agrégala en `colstats/etl/sources.py` (instrucciones dentro del archivo). Si el código
+> DIVIPOLA del dataset es numérico, agrega `"divipola_tipo": "numero"`.
 
 PostgreSQL queda publicado solo en `127.0.0.1:5432`. Cambia `POSTGRES_PASSWORD` en `.env` si compartes el equipo.
 Los metadatos de Airflow viven en una base `airflow` (se crea con `docker/postgres-init/`; si ya tenías el
@@ -125,8 +127,11 @@ Tras cada corrida exitosa se podan `raw_carga` y `stg_indicador`, conservando la
 
 ## Pendiente
 
-- Conectar las fuentes reales: completar `dataset_id` en `colstats/etl/sources.py`.
-- Probar el pipeline contra datos.gov.co / DANE y desplegarlo.
+- **Desempleo municipal:** no existe una cifra oficial por municipio, así que no hay ese indicador. Si aparece una fuente, se puede añadir.
+- **Afiliados al régimen contributivo:** solo tiene un corte (abril de 2022), por lo que no muestra evolución.
+- **Pobreza multidimensional:** son estimaciones de modelo para 2022 y 2024; los cambios entre ambos años pueden ser ruido del modelo.
+- **Posición y percentil:** el ranking pone la posición 1 al valor más alto, sin distinguir si más es mejor o peor (por ejemplo, en pobreza).
+- Probar el pipeline de forma programada (Airflow) y desplegarlo.
 - Revisar la interfaz en pantallas pequeñas (hoy solo se ha probado en escritorio).
 
 ## Licencia
