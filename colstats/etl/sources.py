@@ -52,6 +52,18 @@ SOCRATA_SOURCES = [
         "columnas": {"divipola": "divipola", "anio": "anio", "valor": "pobreza_multidimensional"},
     },
     {
+        "fuente_id": "minsalud_contributivo",
+        "nombre": "Afiliados a salud por régimen (contributivo)",
+        "entidad": "Ministerio de Salud y Protección Social",
+        "url": "https://www.datos.gov.co/d/hn4i-593p",
+        "es_demo": False,
+        # Un solo corte (abril de 2022). El dataset viene por régimen; el % se calcula aparte
+        # y se guarda en un CSV local (ver colstats/data/LEEME.md).
+        "archivo": "minsalud_contributivo_meta.csv",
+        "indicador_id": "afiliados_contributivo",
+        "columnas": {"divipola": "divipola", "anio": "anio", "valor": "afiliados_contributivo"},
+    },
+    {
         "fuente_id": "men_cobertura",
         "nombre": "Estadísticas de educación por municipio (cobertura neta)",
         "entidad": "Ministerio de Educación Nacional",

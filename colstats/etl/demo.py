@@ -25,14 +25,14 @@ def generar_hechos() -> list[dict]:
         crec = rng.uniform(-0.005, 0.02)
         cobertura = rng.uniform(72, 98)
         pobreza = rng.uniform(8, 45) if cod != "50001" else rng.uniform(7, 12)
-        desempleo = rng.uniform(6, 16)
+        contributivo = rng.uniform(10, 55)
 
         for i, anio in enumerate(ANIOS):
             valores = {
                 "poblacion": base_pob * (1 + crec) ** i,
                 "cobertura_neta": min(100.0, cobertura + rng.normal(0, 1.2) + 0.2 * i),
                 "pobreza_multidimensional": max(0.0, pobreza + rng.normal(0, 1.0) - 0.4 * i),
-                "tasa_desempleo": max(1.0, desempleo + rng.normal(0, 0.8)),
+                "afiliados_contributivo": min(100.0, max(1.0, contributivo + rng.normal(0, 0.8))),
             }
             for ind, valor in valores.items():
                 hechos.append({

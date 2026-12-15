@@ -5,9 +5,9 @@ Pipeline de datos abiertos (datos.gov.co / DANE) → PostgreSQL → API Flask �
 
 ![Perfil de Villavicencio en modo claro](docs/captura-claro.jpg)
 
-> **Estado:** versión temprana. El flujo funciona de punta a punta y ya hay **tres indicadores con datos reales**
-> (cobertura neta en educación del MEN, población y pobreza multidimensional del DANE). La tasa de desempleo sigue
-> siendo **sintética** (`seed-demo`), y la interfaz lo avisa con un banner que nombra cuál es.
+> **Estado:** versión temprana. El flujo funciona de punta a punta y los **cuatro indicadores tienen datos reales**:
+> cobertura neta en educación (MEN), población y pobreza multidimensional (DANE) y afiliados al régimen contributivo
+> (Ministerio de Salud). `seed-demo` solo sirve para probar sin conexión.
 
 ```
 datos.gov.co  →  Airflow (semanal)  →  PostgreSQL (raw / staging / core)  →  Flask API  →  Dashboard
@@ -42,10 +42,10 @@ separación entre grupos es débil (silueta ≈ 0,25) y la tarjeta lo indica; co
 | --- | --- | --- |
 | Cobertura neta en educación | **Real** (2011–2024) | MEN, dataset [`nudc-7mev`](https://www.datos.gov.co/d/nudc-7mev) en datos.gov.co |
 | Población total | **Real** (2011–2024) | DANE, [proyecciones municipales](https://www.dane.gov.co/estadisticas-por-tema/demografia-y-poblacion/proyecciones-de-poblacion), leídas de un CSV local (`colstats/data/`) |
-| Tasa de desempleo | Sintético | El DANE no publica desempleo por municipio (la GEIH solo llega a nivel nacional, 13 ciudades y dominios) |
+| Afiliados al régimen contributivo | **Real** (solo abril de 2022) | Ministerio de Salud, dataset [`hn4i-593p`](https://www.datos.gov.co/d/hn4i-593p). Aproxima la formalidad laboral; **no es desempleo**: el DANE no lo publica por municipio |
 | Pobreza multidimensional | **Real** (2022 y 2024) | DANE, [estimaciones municipales con modelo de áreas pequeñas](https://sitios.dane.gov.co/EstimacionesModeloSAE/), leídas de un CSV local |
 
-Para traer los datos reales: `python -m colstats.etl.pipeline run men_cobertura` y `python -m colstats.etl.pipeline run dane_poblacion` y `python -m colstats.etl.pipeline run dane_pobreza`.
+Para traer los datos reales: `python -m colstats.etl.pipeline run men_cobertura` y `python -m colstats.etl.pipeline run dane_poblacion` y `python -m colstats.etl.pipeline run dane_pobreza` y `python -m colstats.etl.pipeline run minsalud_contributivo`.
 
 La población 2011–2017 y la de 2018–2024 vienen de dos actualizaciones distintas del DANE, así que puede haber un
 pequeño salto entre 2017 y 2018 (detalle en `colstats/data/LEEME.md`).

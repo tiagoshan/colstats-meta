@@ -196,3 +196,10 @@ def test_pobreza_dane_excluye_estimaciones_poco_confiables():
     # El Calvario 2022 (88 %, CV alto) no debe cargarse
     assert not any(f["divipola"] == "50245" and f["anio"] == "2022" for f in filas)
     assert all(0 <= float(f["pobreza_multidimensional"]) <= 100 for f in filas)
+
+
+def test_contributivo_minsalud_es_un_porcentaje_para_los_29_municipios():
+    from colstats.etl.extract import leer_archivo
+    filas = leer_archivo(obtener_fuente("minsalud_contributivo"))
+    assert len({f["divipola"] for f in filas}) == 29 and {f["anio"] for f in filas} == {"2022"}
+    assert all(0 <= float(f["afiliados_contributivo"]) <= 100 for f in filas)

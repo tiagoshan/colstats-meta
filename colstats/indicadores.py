@@ -30,12 +30,13 @@ INDICADORES = {
         "rango_min": 0,
         "rango_max": 100,
     },
-    "tasa_desempleo": {
-        "nombre": "Tasa de desempleo",
+    "afiliados_contributivo": {
+        "nombre": "Afiliados al régimen contributivo",
         "categoria": "Empleo",
         "unidad": "%",
-        "descripcion": "Porcentaje de la fuerza laboral que busca empleo y no lo encuentra.",
-        "mayor_es_mejor": False,
+        "descripcion": "Porcentaje de afiliados a salud que cotizan en el régimen contributivo. "
+                       "Aproxima la formalidad laboral; no es una tasa de desempleo.",
+        "mayor_es_mejor": True,
         "rango_min": 0,
         "rango_max": 100,
     },

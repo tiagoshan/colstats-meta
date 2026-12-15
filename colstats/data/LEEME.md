@@ -32,3 +32,16 @@ hojas `Multidimensional 2022` y `Multidimensional 2024` de
   Puerto López (57 %) y San Juanito. Con 2024 no se excluyó ninguna.
 - Algunos cambios entre 2022 y 2024 son grandes (p. ej. Mesetas de 13 % a 32 %); pueden deberse al modelo y no solo
   a un cambio real, así que conviene leerlos con cautela.
+
+## `minsalud_contributivo_meta.csv`
+
+Porcentaje de afiliados a salud que están en el régimen contributivo, por municipio del Meta, abril de 2022.
+Columnas: `divipola, municipio, anio, afiliados_contributivo`.
+
+Origen: "Número de afiliados por departamento, municipio y régimen", Ministerio de Salud y Protección Social
+(<https://www.datos.gov.co/d/hn4i-593p>). El dataset trae las personas por régimen (`C` contributivo,
+`S` subsidiado, `E` excepción); el valor es `C / (C + S + E) × 100`.
+
+- Es una **aproximación a la formalidad laboral**, no una tasa de desempleo (el DANE no publica desempleo
+  municipal). Reemplazó al indicador `tasa_desempleo`.
+- El dataset solo tiene **un corte** (abril de 2022), así que el indicador no tiene evolución en el tiempo.

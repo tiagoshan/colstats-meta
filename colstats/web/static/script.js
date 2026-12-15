@@ -121,7 +121,15 @@
   }
 
   async function cargarRanking() {
-    const d = await get(`/ranking?indicador=${estado.indicador}&anio=${estado.anio}&limit=100`);
+    let d = await get(`/ranking?indicador=${estado.indicador}&anio=${estado.anio}&limit=100`);
+    if (!d.total) {
+      // Indicador sin datos en ese año (p. ej. una fuente de un solo corte): usa su año más reciente.
+      d = await get(`/ranking?indicador=${estado.indicador}&limit=100`);
+      if (d.anio != null) {
+        estado.anio = d.anio;
+        $('filterAnio').value = String(d.anio);
+      }
+    }
     estado.ranking = d.items;
     pintarLista(true);
   }
