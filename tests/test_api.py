@@ -113,3 +113,39 @@ def test_estado_demo_se_apaga_sin_cifras_sinteticas(client, engine):
     assert client.get("/api/v1/estado").json["demo"] is True
     load.limpiar_demo(engine)
     assert client.get("/api/v1/estado").json["demo"] is False
+
+
+def test_grupos_cubre_a_todos_los_municipios_una_sola_vez(client):
+    r = client.get("/api/v1/grupos")
+    assert r.status_code == 200
+    d = r.json
+    codigos = [m["divipola"] for g in d["grupos"] for m in g["municipios"]]
+    assert len(codigos) == d["n_municipios"] == len(set(codigos))
+    assert d["k"] == len(d["grupos"]) and 2 <= d["k"] <= 6
+    assert sum(g["tamano"] for g in d["grupos"]) == d["n_municipios"]
+    assert -1 <= d["silueta"] <= 1
+    tamanos = [g["tamano"] for g in d["grupos"]]
+    assert tamanos == sorted(tamanos, reverse=True)
+
+
+def test_grupos_es_determinista_y_respeta_k(client):
+    assert client.get("/api/v1/grupos").json == client.get("/api/v1/grupos").json
+    assert client.get("/api/v1/grupos?k=3").json["k"] == 3
+
+
+def test_grupos_valida_parametros(client):
+    assert client.get("/api/v1/grupos?k=abc").status_code == 400
+    assert client.get("/api/v1/grupos?k=1").status_code == 400
+    assert client.get("/api/v1/grupos?k=9").status_code == 400
+    assert client.get("/api/v1/grupos?anio=x").status_code == 400
+    assert client.get("/api/v1/grupos?anio=1999").status_code == 404
+
+
+def test_grupos_separa_perfiles_claramente_distintos():
+    import numpy as np
+    from colstats.web.services import _kmeans, _silueta
+    rng = np.random.default_rng(1)
+    X = np.vstack([rng.normal(-3, 0.2, (10, 2)), rng.normal(3, 0.2, (10, 2))])
+    et, _ = _kmeans(X, 2)
+    assert len(set(et[:10])) == 1 and len(set(et[10:])) == 1 and et[0] != et[10]
+    assert _silueta(X, et) > 0.9

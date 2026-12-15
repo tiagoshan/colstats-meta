@@ -165,6 +165,29 @@
     $('lineChart').closest('.card')._alVer = () => reanimar($('lineChart').parentElement, 'revela');
   }
 
+  /* ---------- Grupo de perfil (clustering) ---------- */
+  const cacheGrupos = {};
+  async function pintarGrupo(cod) {
+    const card = $('cardGrupo');
+    try {
+      cacheGrupos[estado.anio] ??= await get(`/grupos?anio=${estado.anio}`);
+    } catch { card.classList.add('hidden'); return; }
+    const d = cacheGrupos[estado.anio];
+    const g = d.grupos.find((x) => x.municipios.some((m) => m.divipola === cod));
+    if (!g) { card.classList.add('hidden'); return; }
+    card.classList.remove('hidden');
+    const calidad = d.silueta >= 0.5 ? 'clara' : d.silueta >= 0.25 ? 'moderada' : 'débil';
+    $('grupoHint').textContent = `${d.n_municipios} municipios agrupados en ${d.k} perfiles según sus indicadores. Separación entre grupos: ${calidad} (silueta ${num(d.silueta, 2)}).`;
+    $('grupoLetra').textContent = g.etiqueta;
+    $('grupoResumen').textContent = `Grupo ${g.etiqueta} · ${g.tamano} de ${d.n_municipios} municipios`;
+    $('grupoRasgos').innerHTML = g.rasgos.length
+      ? g.rasgos.map((r) => `<li class="${r.direccion}">${r.nombre}</li>`).join('')
+      : '<li class="ninguno">Perfil cercano al promedio del Meta</li>';
+    $('grupoMiembros').innerHTML = g.municipios.map((m) =>
+      `<li data-cod="${m.divipola}" class="${m.divipola === cod ? 'actual' : ''}">${m.nombre}</li>`).join('');
+    $('grupoNota').textContent = d.nota;
+  }
+
   function pintarVeredicto(ind) {
     const el = $('veredicto');
     const dif = ind.valor - ind.promedio_meta;
@@ -230,6 +253,7 @@
       $('emptyState').classList.add('hidden');
       $('dashboard').classList.remove('hidden');
       pintarPerfil(perfil, serie);
+      await pintarGrupo(cod);
       reanimar($('dashboard'), 'reveal');
       observarLaminas();
     } catch (e) {
@@ -278,6 +302,7 @@
     const clic = (e) => { const el = e.target.closest('[data-cod]'); if (el) seleccionar(el.dataset.cod); };
     $('municipioList').addEventListener('click', clic);
     $('tablaSimilares').addEventListener('click', clic);
+    $('grupoMiembros').addEventListener('click', (e) => { const el = e.target.closest('li:not(.actual)'); if (el) clic(e); });
 
     await cargarRanking();
   }

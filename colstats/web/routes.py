@@ -115,6 +115,27 @@ def municipio(divipola):
     return jsonify(perfil)
 
 
+@api.get("/grupos")
+def grupos():
+    """Agrupa los municipios por perfil. ?k= fija el número de grupos (2-6); sin él se elige solo."""
+    k = None
+    if request.args.get("k") is not None:
+        try:
+            k = int(request.args["k"])
+        except ValueError:
+            return _error(400, "El parámetro 'k' debe ser un entero.")
+        if not services.K_MIN <= k <= services.K_MAX:
+            return _error(400, f"'k' debe estar entre {services.K_MIN} y {services.K_MAX}.")
+    with _conn() as conn:
+        anio, err = _anio_param(conn, por_defecto=False)
+        if err:
+            return err
+        resultado = services.agrupar_municipios(conn, k, anio)
+    if resultado is None:
+        return _error(404, "No hay suficientes municipios con datos para agrupar.")
+    return jsonify(resultado)
+
+
 @api.get("/estado")
 def estado():
     with _conn() as conn:

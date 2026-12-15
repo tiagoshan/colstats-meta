@@ -135,12 +135,18 @@ def _pivot(conn, anio: int | None) -> pd.DataFrame:
     return pd.DataFrame(filas).pivot(index="divipola", columns="indicador_id", values="valor")
 
 
-def _similares(pivot: pd.DataFrame, divipola: str, nombres: dict, n: int = SIMILARES) -> list[dict]:
+def _estandarizar(pivot: pd.DataFrame) -> pd.DataFrame:
+    """Puntajes z por indicador (población en escala logarítmica: es muy asimétrica).
+    Los vacíos valen 0, es decir, el promedio del Meta."""
     X = pivot.copy()
     if "poblacion" in X:
-        X["poblacion"] = np.log1p(X["poblacion"])  # población es muy asimétrica
+        X["poblacion"] = np.log1p(X["poblacion"])
     std = X.std(ddof=0).replace(0, 1)
-    Z = ((X - X.mean()) / std).fillna(0.0)
+    return ((X - X.mean()) / std).fillna(0.0)
+
+
+def _similares(pivot: pd.DataFrame, divipola: str, nombres: dict, n: int = SIMILARES) -> list[dict]:
+    Z = _estandarizar(pivot)
     distancias = np.linalg.norm(Z.values - Z.loc[divipola].values, axis=1)
     dist = pd.Series(distancias, index=Z.index).drop(divipola)
     if dist.empty:  # único municipio con datos: no hay con quién compararlo
@@ -156,6 +162,117 @@ def _similares(pivot: pd.DataFrame, divipola: str, nombres: dict, n: int = SIMIL
         "similitud": round(float(100 * (1 - d / maxima)), 1),
         "valores": {k: (None if pd.isna(v) else float(v)) for k, v in pivot.loc[cod].items()},
     } for cod, d in orden.items()]
+
+
+# ---------- Agrupación de municipios (clustering) ----------
+K_MIN, K_MAX = 2, 6
+RASGO_Z = 0.5  # |z| del centroide desde el cual un indicador define el grupo
+
+
+def _kmeans(Z: np.ndarray, k: int, n_init: int = 25, seed: int = 0) -> tuple[np.ndarray, float]:
+    """K-means con inicialización k-means++ y varios reinicios. Determinista (semilla fija).
+    Devuelve (etiquetas, inercia) del mejor reinicio."""
+    rng = np.random.default_rng(seed)
+    n = len(Z)
+    mejor_et, mejor_in = None, np.inf
+    for _ in range(n_init):
+        centros = [Z[rng.integers(n)]]
+        while len(centros) < k:
+            d2 = np.min([((Z - c) ** 2).sum(axis=1) for c in centros], axis=0)
+            total = d2.sum()
+            idx = rng.integers(n) if total <= 0 else rng.choice(n, p=d2 / total)
+            centros.append(Z[idx])
+        centros = np.array(centros)
+        et = None
+        for _ in range(100):
+            d = ((Z[:, None, :] - centros[None, :, :]) ** 2).sum(axis=2)
+            nuevo = d.argmin(axis=1)
+            if et is not None and np.array_equal(nuevo, et):
+                break
+            et = nuevo
+            for j in range(k):
+                miembros = Z[et == j]
+                if len(miembros):
+                    centros[j] = miembros.mean(axis=0)
+                else:  # grupo vacío: se reinicia en el punto peor representado
+                    centros[j] = Z[d.min(axis=1).argmax()]
+        inercia = float(((Z - centros[et]) ** 2).sum())
+        if inercia < mejor_in - 1e-12:
+            mejor_et, mejor_in = et.copy(), inercia
+    return mejor_et, mejor_in
+
+
+def _silueta(Z: np.ndarray, et: np.ndarray) -> float:
+    """Silueta media (1 = grupos compactos y bien separados; 0 = sin estructura clara)."""
+    D = np.linalg.norm(Z[:, None, :] - Z[None, :, :], axis=2)
+    grupos = np.unique(et)
+    valores = []
+    for i in range(len(Z)):
+        propio = et == et[i]
+        if propio.sum() <= 1:
+            valores.append(0.0)
+            continue
+        a = D[i, propio].sum() / (propio.sum() - 1)
+        b = min(D[i, et == g].mean() for g in grupos if g != et[i])
+        valores.append((b - a) / max(a, b) if max(a, b) > 0 else 0.0)
+    return float(np.mean(valores))
+
+
+def agrupar_municipios(conn, k: int | None = None, anio: int | None = None) -> dict | None:
+    """Agrupa los municipios por perfil de indicadores (k-means sobre puntajes z).
+    Sin k se elige el que maximiza la silueta entre K_MIN y K_MAX. Es descriptivo, no predictivo."""
+    pivot = _pivot(conn, anio)
+    pivot = pivot.loc[:, pivot.notna().any()] if not pivot.empty else pivot
+    n = len(pivot)
+    if n < 4:  # con tan pocos municipios agrupar no aporta nada
+        return None
+    Z = _estandarizar(pivot)
+    X = Z.values
+    tope = min(K_MAX, n - 1)
+
+    if k is None:
+        candidatos = {kk: _kmeans(X, kk) for kk in range(K_MIN, tope + 1)}
+        k = max(candidatos, key=lambda kk: _silueta(X, candidatos[kk][0]))
+    else:
+        k = max(K_MIN, min(k, tope))
+        candidatos = {k: _kmeans(X, k)}
+    etiquetas = candidatos[k][0]
+    silueta = _silueta(X, etiquetas)
+
+    nombres = {t["divipola"]: t["nombre"] for t in listar_territorios(conn, "municipio")}
+    catalogo = {i["indicador_id"]: i for i in listar_indicadores(conn)}
+    # Orden estable: grupos de mayor a menor tamaño; el empate lo resuelve el primer código.
+    ids = sorted(set(etiquetas), key=lambda g: (-int((etiquetas == g).sum()), min(Z.index[etiquetas == g])))
+    grupos = []
+    for pos, g in enumerate(ids):
+        mask = etiquetas == g
+        centro = Z[mask].mean()
+        rasgos = [
+            {"indicador_id": ind, "nombre": catalogo.get(ind, {}).get("nombre", ind),
+             "direccion": "alto" if z > 0 else "bajo", "z": round(float(z), 2)}
+            for ind, z in sorted(centro.items(), key=lambda kv: -abs(kv[1])) if abs(z) >= RASGO_Z
+        ]
+        promedios = {ind: (None if pd.isna(v) else round(float(v), 2)) for ind, v in pivot[mask].mean().items()}
+        grupos.append({
+            "id": pos + 1,
+            "etiqueta": chr(ord("A") + pos),
+            "tamano": int(mask.sum()),
+            "rasgos": rasgos,
+            "promedios": promedios,
+            "municipios": [
+                {"divipola": c, "nombre": nombres.get(c, c)}
+                for c in sorted(Z.index[mask], key=lambda c: nombres.get(c, c))
+            ],
+        })
+    return {
+        "k": int(k),
+        "silueta": round(silueta, 3),
+        "n_municipios": n,
+        "indicadores": [i for i in Z.columns],
+        "grupos": grupos,
+        "nota": "Agrupación exploratoria (k-means sobre puntajes z, población en escala logarítmica). "
+                "Describe parecidos entre municipios; no predice ni explica causas.",
+    }
 
 
 def perfil_municipio(conn, divipola: str, anio: int | None = None) -> dict | None:
