@@ -6,12 +6,12 @@ import pandas as pd
 from sqlalchemy import func, select
 
 from colstats.etl import load, pipeline, transform
-from colstats.etl.sources import SOCRATA_SOURCES
+from colstats.etl.sources import SOCRATA_SOURCES, obtener_fuente
 from colstats.models import fact_indicador
 
 # Fuente de prueba: no depende de los nombres de columna del dataset real.
 FUENTE = {
-    **SOCRATA_SOURCES[1], "dataset_id": "test-0001", "where": None,
+    **obtener_fuente("men_cobertura"), "dataset_id": "test-0001", "where": None,
     "columnas": {"divipola": "codigo_municipio", "anio": "a_o", "valor": "cobertura_neta"},
 }
 
@@ -186,3 +186,13 @@ def test_poblacion_dane_se_lee_del_csv_local_y_cubre_los_29_municipios():
     assert len({f["divipola"] for f in filas}) == 29
     assert {int(f["anio"]) for f in filas} == set(range(2011, 2025))
     assert all(f["divipola"].startswith("50") and int(f["poblacion"]) > 0 for f in filas)
+
+
+def test_pobreza_dane_excluye_estimaciones_poco_confiables():
+    from colstats.etl.extract import leer_archivo
+    filas = leer_archivo(obtener_fuente("dane_pobreza"))
+    assert {int(f["anio"]) for f in filas} == {2022, 2024}
+    assert len({f["divipola"] for f in filas if f["anio"] == "2024"}) == 29
+    # El Calvario 2022 (88 %, CV alto) no debe cargarse
+    assert not any(f["divipola"] == "50245" and f["anio"] == "2022" for f in filas)
+    assert all(0 <= float(f["pobreza_multidimensional"]) <= 100 for f in filas)

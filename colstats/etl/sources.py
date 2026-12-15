@@ -41,6 +41,17 @@ SOCRATA_SOURCES = [
         "columnas": {"divipola": "divipola", "anio": "anio", "valor": "poblacion"},
     },
     {
+        "fuente_id": "dane_pobreza",
+        "nombre": "Pobreza multidimensional municipal (estimación SAE)",
+        "entidad": "DANE",
+        "url": "https://sitios.dane.gov.co/EstimacionesModeloSAE/",
+        "es_demo": False,
+        # Estimaciones de modelo (áreas pequeñas) 2022 y 2024; ver colstats/data/LEEME.md.
+        "archivo": "dane_pobreza_meta.csv",
+        "indicador_id": "pobreza_multidimensional",
+        "columnas": {"divipola": "divipola", "anio": "anio", "valor": "pobreza_multidimensional"},
+    },
+    {
         "fuente_id": "men_cobertura",
         "nombre": "Estadísticas de educación por municipio (cobertura neta)",
         "entidad": "Ministerio de Educación Nacional",

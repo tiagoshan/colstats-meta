@@ -25,7 +25,7 @@ INDICADORES = {
         "nombre": "Pobreza multidimensional",
         "categoria": "Pobreza",
         "unidad": "%",
-        "descripcion": "Porcentaje de hogares con privaciones en varias dimensiones de bienestar.",
+        "descripcion": "Porcentaje de hogares con privaciones en varias dimensiones de bienestar. Estimación de modelo (áreas pequeñas) del DANE, no una medición directa.",
         "mayor_es_mejor": False,
         "rango_min": 0,
         "rango_max": 100,
