@@ -128,3 +128,7 @@ Tras cada corrida exitosa se podan `raw_carga` y `stg_indicador`, conservando la
 - Conectar las fuentes reales: completar `dataset_id` en `colstats/etl/sources.py`.
 - Probar el pipeline contra datos.gov.co / DANE y desplegarlo.
 - Revisar la interfaz en pantallas pequeñas (hoy solo se ha probado en escritorio).
+
+## Licencia
+
+© 2026 tiagoshan. Todos los derechos reservados. El código no puede reutilizarse, modificarse ni redistribuirse sin autorización. Los datos pertenecen a sus fuentes (DANE, MEN y Ministerio de Salud) y se rigen por sus propias condiciones de uso.
